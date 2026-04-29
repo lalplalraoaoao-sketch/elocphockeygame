@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Air Hockey — ПОЛНАЯ ВЕРСИЯ + Выдача БП</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #0a2a1a, #031005);
+            font-family: 'Quicksand', 'Fredoka One', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .game-container {
+            max-width: 1100px;
+            width: 100%;
+            background: rgba(12, 20, 35, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 80px;
+            padding: 25px 20px 35px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.6);
+            border: 1px solid rgba(255, 200, 100, 0.5);
+            z-index: 2;
+        }
+        .tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 30px; flex-wrap: wrap; }
+        .tab-btn {
+            font-family: 'Fredoka One', sans-serif;
+            font-size: 0.85rem;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 60px;
+            background: rgba(20, 30, 50, 0.7);
+            color: #ffecb3;
+            cursor: pointer;
+        }
+        .tab-btn.active { background: linear-gradient(135deg, #ffb347, #ff7e05); color: #1f1a2e; box-shadow: 0 0 15px #ffb347; }
+        .tab-btn.admin-tab { display: none; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        canvas {
+            border-radius: 30px;
+            box-shadow: 0 0 0 3px #ffb347, 0 15px 25px black;
+            cursor: none;
+            width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+            background: #b0e0ff;
+        }
+        .start-panel {
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 60px;
+            padding: 30px;
+            margin-top: 20px;
+            text-align: center;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 180, 70, 0.6);
+        }
+        .start-btn {
+            font-family: 'Fredoka One', sans-serif;
+            font-size: 2rem;
+            padding: 15px 40px;
+            background: linear-gradient(145deg, #ffb347, #ff8c1a);
+            border: none;
+            border-radius: 60px;
+            color: #2d1f00;
+            cursor: pointer;
+            box-shadow: 0 10px 0 #a55800;
+            margin: 10px;
+        }
+        .start-btn:active { transform: translateY(4px); box-shadow: 0 6px 0 #a55800; }
+        .opponent-info { font-size: 1.3rem; color: #ffdd99; margin: 15px 0; background: rgba(0,0,0,0.5); display: inline-block; padding: 6px 20px; border-radius: 50px; }
+
+        .in-game-pin-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #ffb347, #ff8c1a);
+            border: 3px solid #fff;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 15000;
+            transition: 0.05s linear;
+        }
+        .in-game-pin-btn:active { transform: scale(0.95); }
+        .in-game-pin-btn img { width: 40px; height: 40px; }
+
+        .pin-animation {
+            position: fixed;
+            pointer-events: none;
+            z-index: 10000;
+            animation: pinFly 1s ease-out forwards;
+        }
+        .pin-animation img { width: 48px; height: 48px; }
+        @keyframes pinFly {
+            0% { transform: scale(0.5) translate(0, 0); opacity: 1; }
+            50% { transform: scale(1.3) translate(50px, -50px); opacity: 1; }
+            100% { transform: scale(0.8) translate(100px, -100px); opacity: 0; }
+        }
+
+        .toast-message {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0a0f1cee;
+            color: #ffeaac;
+            padding: 12px 28px;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            animation: fadeToast 1.4s forwards;
+            z-index: 30000;
+            font-weight: bold;
+            border: 1px solid #ffb347;
+        }
+        @keyframes fadeToast { 0% { opacity: 0; transform: translateX(-50%) translateY(30px); } 15% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+        .nickname-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 100000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .nickname-card {
+            background: linear-gradient(145deg, #2b5a1e, #1a3a10);
+            border-radius: 60px;
+            padding: 40px;
+            text-align: center;
+            border: 3px solid #7eff3a;
+            box-shadow: 0 0 30px #39ff14;
+            width: 320px;
+        }
+        .nickname-card h2 { color: #ffcc44; margin-bottom: 20px; font-size: 28px; }
+        .nickname-card input { width: 100%; padding: 15px; font-size: 20px; text-align: center; border-radius: 50px; border: none; background: #0a2a0a; color: #ffdd99; margin-bottom: 20px; }
+        .nickname-card button { background: linear-gradient(145deg, #ffb347, #ff8c1a); border: none; padding: 12px 30px; font-size: 20px; border-radius: 50px; cursor: pointer; color: #2d1f00; }
+
+        .battle-card-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(6px);
+            z-index: 20000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            animation: cardFadeOut 6s forwards;
+            pointer-events: none;
+        }
+        @keyframes cardFadeOut { 0% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+        @keyframes cardAppear { 0% { opacity: 0; transform: scale(0.7); filter: blur(10px); } 30% { opacity: 1; transform: scale(1.05); filter: blur(0px); } 100% { opacity: 1; transform: scale(1); } }
+        .light-flash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255,255,200,0.9) 0%, rgba(255,255,180,0.6) 50%, transparent 80%);
+            pointer-events: none;
+            z-index: 19999;
+            opacity: 0;
+            animation: lightFlashAnim 0.5s ease-out forwards;
+        }
+        @keyframes lightFlashAnim { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+        .battle-duo { display: flex; justify-content: center; align-items: center; gap: 60px; animation: cardAppear 0.8s cubic-bezier(0.34, 1.2, 0.64, 1) forwards; }
+        .battle-square {
+            position: relative;
+            width: 260px;
+            height: 300px;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 3px solid #7eff3a;
+            outline: 2px solid #39ff14;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.6);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-color: #1a3a10;
+        }
+        .dark-overlay { position: absolute; bottom: 0; left: 0; width: 100%; height: 80px; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); z-index: 1; }
+        .black-rect {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            height: 50px;
+            background-color: rgba(10, 10, 10, 0.9);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #39ff14;
+            z-index: 5;
+            backdrop-filter: blur(4px);
+        }
+        .editable-nick, .fixed-nick {
+            font-size: 18px;
+            font-weight: bold;
+            background: linear-gradient(90deg, #ffcc44, #ffaa33, #88ff66, #ffcc44);
+            background-size: 300% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: shimmer 3s infinite;
+            text-align: center;
+        }
+        .editable-nick { cursor: pointer; }
+        .fixed-nick { cursor: default; }
+        @keyframes shimmer { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+        .square-left { transform: translateY(-20px); }
+        .square-right { transform: translateY(45px); }
+
+        .leaderboard, .stats-panel, .rank-table-panel, .battlepass-panel, .admin-panel, .users-panel {
+            background: rgba(10, 25, 40, 0.8);
+            border-radius: 50px;
+            padding: 20px;
+            backdrop-filter: blur(8px);
+            border: 1px solid #ffb34766;
+        }
+        .rank-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 15px; }
+        .rank-item { background: #1f3a4b; border-radius: 40px; padding: 8px 15px; display: flex; justify-content: space-between; color: #ffecb3; }
+        .stats-list { max-height: 400px; overflow-y: auto; }
+        .stats-item { background: #1f3a4b; margin: 8px 0; padding: 10px 15px; border-radius: 40px; display: flex; justify-content: space-between; color: #ffecb3; flex-wrap: wrap; gap: 10px; }
+        .leaderboard li { background: #0f212ecc; margin: 12px 0; padding: 12px 20px; border-radius: 50px; display: flex; justify-content: space-between; color: #ffecb3; border-left: 8px solid #ffb347; list-style: none; }
+        .pass-progress { background: #2c3e50; border-radius: 40px; height: 30px; margin: 15px 0; overflow: hidden; }
+        .pass-fill { background: linear-gradient(90deg, #ffb347, #ff7e05); width: 0%; height: 100%; border-radius: 40px; transition: width 0.3s; }
+        .admin-row { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; justify-content: center; }
+        .admin-input { padding: 8px 15px; border-radius: 40px; border: none; background: #1e3444; color: #ffdd99; text-align: center; }
+        .admin-btn { background: #ffb347; border: none; padding: 8px 25px; border-radius: 40px; font-weight: bold; cursor: pointer; }
+        .admin-btn.danger { background: #dd5f4c; color: white; }
+
+        @media (max-width: 700px) { .tab-btn { font-size: 0.7rem; padding: 5px 10px; } .start-btn { font-size: 1.5rem; } .in-game-pin-btn { width: 50px; height: 50px; bottom: 15px; right: 15px; } .in-game-pin-btn img { width: 30px; height: 30px; } .battle-duo { transform: scale(0.7); } }
+    </style>
+</head>
+<body>
+<div class="game-container" id="gameContainer" style="display: none;">
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="game">🏒 ИГРА</button>
+        <button class="tab-btn" data-tab="top">🏆 ТОП</button>
+        <button class="tab-btn" data-tab="stats">📊 СТАТИСТИКА</button>
+        <button class="tab-btn" data-tab="rank">🏅 РАНГИ</button>
+        <button class="tab-btn" data-tab="pass">🎫 БРАВЛ ПАСС</button>
+        <button class="tab-btn admin-tab" data-tab="admin">🔧 АДМИН</button>
+        <button class="tab-btn admin-tab" data-tab="users">👥 ПОЛЬЗОВАТЕЛИ</button>
+    </div>
+    <div id="game-tab" class="tab-content active"></div>
+    <div id="top-tab" class="tab-content"><div class="leaderboard"><h2>🏆 ТОП МИРА</h2><ol id="leaderboardList"></ol></div></div>
+    <div id="stats-tab" class="tab-content"><div class="stats-panel"><h3>📊 ИСТОРИЯ МАТЧЕЙ</h3><div id="statsList" class="stats-list"></div><button id="resetStatsBtn" style="background:#3a6e8c; border:none; padding:8px 20px; border-radius:40px; color:white; cursor:pointer; margin-top:15px;">🗑 Очистить</button></div></div>
+    <div id="rank-tab" class="tab-content"><div class="rank-table-panel"><h3>🏅 РАНГИ</h3><div id="rankGrid" class="rank-grid"></div></div></div>
+    <div id="pass-tab" class="tab-content"><div class="battlepass-panel"><h3>🎫 БРАВЛ ПАСС</h3><div id="passInfo"></div><div class="pass-progress"><div class="pass-fill" id="passFill"></div></div><div id="passLevelInfo"></div><div id="passTierList"></div></div></div>
+    <div id="admin-tab" class="tab-content">
+        <div class="admin-panel">
+            <h3>🔧 АДМИН-ПАНЕЛЬ</h3>
+            <div class="admin-row"><input type="number" id="adminWinCount" value="1" class="admin-input"><button id="adminAddWins" class="admin-btn">➕ Победы</button></div>
+            <div class="admin-row"><input type="number" id="adminLoseCount" value="1" class="admin-input"><button id="adminAddLoses" class="admin-btn">➖ Поражения</button></div>
+            <div class="admin-row"><input type="number" id="adminSetElo" class="admin-input"><button id="adminSetEloBtn" class="admin-btn">🎯 Установить ELO</button></div>
+            <div class="admin-row"><input type="text" id="pinNickname" placeholder="Ник игрока" class="admin-input"><button id="givePinBtn" class="admin-btn">📌 Выдать пин</button><button id="removePinBtn" class="admin-btn danger">🚫 Снять пин</button></div>
+            <div class="admin-row"><input type="text" id="givePassNick" placeholder="Ник для БП" class="admin-input"><button id="generateBpBtn" class="admin-btn" style="background:#4caf50;">👑 ВЫДАТЬ ПРЕМИУМ БП</button></div>
+            <div class="admin-row"><input type="text" id="banNickname" placeholder="Ник для бана" class="admin-input"><button id="banUserBtn" class="admin-btn danger">🚫 ЗАБАНИТЬ</button><button id="unbanUserBtn" class="admin-btn" style="background:#4caf50;">✅ РАЗБАНИТЬ</button></div>
+            <div class="admin-row"><button id="adminFullResetAll" class="admin-btn danger">💣 ПОЛНЫЙ СБРОС</button></div>
+        </div>
+    </div>
+    <div id="users-tab" class="tab-content"><div class="users-panel"><h3>👥 ПОЛЬЗОВАТЕЛИ</h3><div id="usersList"></div></div></div>
+</div>
+
+<script>
+    // ========== БАН-ЛИСТ ==========
+    const bannedUsers = JSON.parse(localStorage.getItem('bannedUsers') || '["babachay6752"]');
+
+    function checkBan(nickname) {
+        if (bannedUsers.includes(nickname)) {
+            document.body.innerHTML = '';
+            const banDiv = document.createElement('div');
+            banDiv.style.cssText = `
+                position: fixed;
+                top: 0; left: 0;
+                width: 100%; height: 100%;
+                background: radial-gradient(circle, #1a0000, #000000);
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                z-index: 999999;
+                font-family: 'Fredoka One', sans-serif;
+            `;
+            banDiv.innerHTML = `
+                <div style="font-size: 120px; animation: shake 0.5s infinite;">🚫</div>
+                <div style="font-size: 48px; color: #ff3333; margin: 20px; text-shadow: 0 0 30px #ff0000;">ВЫ ЗАБАНЕНЫ</div>
+                <div style="font-size: 24px; color: #ff8888; margin: 10px;">Никнейм: <span style="color: #ff4444;">${nickname}</span></div>
+                <div style="font-size: 16px; color: #666; margin-top: 30px;">Причина: нарушение правил</div>
+                <div style="font-size: 14px; color: #444; margin-top: 10px;">Если вы считаете это ошибкой — обратитесь к администратору</div>
+                <style>
+                    @keyframes shake {
+                        0%, 100% { transform: translateX(0); }
+                        25% { transform: translateX(-10px); }
+                        75% { transform: translateX(10px); }
+                    }
+                </style>
+            `;
+            document.body.appendChild(banDiv);
+            return true;
+        }
+        return false;
+    }
+
+    function saveBannedUsers() {
+        localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
+    }
+
+    // ========== ВЫДАЧА ПРЕМИУМ БП ==========
+    let premiumUsers = JSON.parse(localStorage.getItem('premiumUsers') || '{}');
+
+    function givePremiumPass(nickname) {
+        if(!nickname) return false;
+        premiumUsers[nickname] = true;
+        localStorage.setItem('premiumUsers', JSON.stringify(premiumUsers));
+        if(playerData.nickname === nickname) {
+            hasPremiumPassLocal = true;
+            localStorage.setItem('hasPremiumPassLocal', 'true');
+            updatePassUI();
+            renderPassTiers();
+        }
+        showToast(`👑 Премиум БП выдан игроку ${nickname}!`);
+        return true;
+    }
+
+    function hasPremium(nickname) {
+        return premiumUsers[nickname] === true;
+    }
+
+    // ========== ПИНЫ ==========
+    let allUsers = [];
+    let activePinButton = null;
+
+    function loadAllUsers() {
+        const saved = localStorage.getItem('airhockey_users_pins');
+        if (saved) { try { allUsers = JSON.parse(saved); } catch(e) {} }
+        if (playerData && playerData.nickname) {
+            let existing = allUsers.find(u => u.nickname === playerData.nickname);
+            if (!existing) allUsers.push({ nickname: playerData.nickname, hasPin: false });
+            saveAllUsers();
+        }
+    }
+    function saveAllUsers() { localStorage.setItem('airhockey_users_pins', JSON.stringify(allUsers)); }
+    function hasPin(nickname) { let u = allUsers.find(u => u.nickname === nickname); return u ? u.hasPin : false; }
+    function givePinToUser(nickname) { let u = allUsers.find(u => u.nickname === nickname); if (u) u.hasPin = true; else allUsers.push({ nickname: nickname, hasPin: true }); saveAllUsers(); renderUsersPanel(); showToast(`📌 Пин выдан ${nickname}`); }
+    function removePinFromUser(nickname) { let u = allUsers.find(u => u.nickname === nickname); if (u) { u.hasPin = false; saveAllUsers(); renderUsersPanel(); showToast(`🚫 Пин снят с ${nickname}`); } }
+    function renderUsersPanel() {
+        const container = document.getElementById('usersList');
+        if (!container) return;
+        container.innerHTML = '';
+        allUsers.forEach(u => {
+            const isBanned = bannedUsers.includes(u.nickname);
+            const div = document.createElement('div');
+            div.style.cssText = 'display:flex; gap:10px; align-items:center; background:#1f3a4b; padding:8px 15px; border-radius:50px; margin-bottom:8px; flex-wrap:wrap;';
+            div.innerHTML = `<span><strong>${u.nickname}</strong> ${isBanned ? '🚫 ЗАБАНЕН' : ''}</span><span>${u.hasPin ? '📌 ЕСТЬ ПИН' : '❌ НЕТ ПИНА'}</span>${playerData.isAdmin ? `<button class="give-pin-admin" data-nick="${u.nickname}" style="background:#ffb347; border:none; padding:5px 15px; border-radius:40px;">📌 Выдать</button><button class="remove-pin-admin" data-nick="${u.nickname}" style="background:#dd5f4c; border:none; padding:5px 15px; border-radius:40px;">🚫 Снять</button>` : ''}`;
+            container.appendChild(div);
+        });
+        if(playerData.isAdmin) {
+            document.querySelectorAll('.give-pin-admin').forEach(btn => btn.onclick = () => givePinToUser(btn.dataset.nick));
+            document.querySelectorAll('.remove-pin-admin').forEach(btn => btn.onclick = () => removePinFromUser(btn.dataset.nick));
+        }
+    }
+
+    function showPinAnimation() {
+        const pinDiv = document.createElement('div');
+        pinDiv.className = 'pin-animation';
+        pinDiv.innerHTML = '<img src="matcherino.png" onerror="this.outerHTML=\'📌\'">';
+        pinDiv.style.left = '20%';
+        pinDiv.style.top = '50%';
+        document.body.appendChild(pinDiv);
+        setTimeout(() => pinDiv.remove(), 1000);
+    }
+
+    function showToast(msg) {
+        let t = document.createElement('div');
+        t.className = 'toast-message';
+        t.innerText = msg;
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 1500);
+    }
+
+    function createInGamePinButton() {
+        if (activePinButton) activePinButton.remove();
+        if (!hasPin(myNick)) return;
+        const btn = document.createElement('div');
+        btn.className = 'in-game-pin-btn';
+        btn.innerHTML = '<img src="matcherino.png" onerror="this.outerHTML=\'📌\'">';
+        btn.onclick = () => {
+            if (gameStarted && gameActive) {
+                showPinAnimation();
+                showToast(`${myNick} кинул пин!`);
+            } else {
+                showToast('Можно кидать только во время матча!');
+            }
+        };
+        document.body.appendChild(btn);
+        activePinButton = btn;
+    }
+
+    function removeInGamePinButton() {
+        if (activePinButton) { activePinButton.remove(); activePinButton = null; }
+    }
+
+    // ========== РАНДОМАЙЗЕР НИКОВ ==========
+    const botNames = ["zxclele", "YT BEZSMERTNY", "Prostislav", "Vital", "Shark", "KILLER", "GHOST", "LEGEND", "WARRIOR", "PHANTOM"];
+    function getRandomBotName() { return botNames[Math.floor(Math.random() * botNames.length)]; }
+    let currentBot = { name: getRandomBotName(), elo: Math.floor(Math.random() * 15000) };
+
+    // ========== РАНГИ ==========
+    const rankList = [
+        { name: "Бронза I", minElo: 0, maxElo: 249, cardImage: "bronze.png", bgColor: "#8B5A2B" },
+        { name: "Бронза II", minElo: 250, maxElo: 499, cardImage: "bronze.png", bgColor: "#8B5A2B" },
+        { name: "Бронза III", minElo: 500, maxElo: 749, cardImage: "bronze.png", bgColor: "#8B5A2B" },
+        { name: "Серебро I", minElo: 750, maxElo: 999, cardImage: "silver.png", bgColor: "#C0C0C0" },
+        { name: "Серебро II", minElo: 1000, maxElo: 1249, cardImage: "silver.png", bgColor: "#C0C0C0" },
+        { name: "Серебро III", minElo: 1250, maxElo: 1499, cardImage: "silver.png", bgColor: "#C0C0C0" },
+        { name: "Золото I", minElo: 1500, maxElo: 1999, cardImage: "gold.png", bgColor: "#FFD700" },
+        { name: "Золото II", minElo: 2000, maxElo: 2499, cardImage: "gold.png", bgColor: "#FFD700" },
+        { name: "Золото III", minElo: 2500, maxElo: 2999, cardImage: "gold.png", bgColor: "#FFD700" },
+        { name: "Алмаз I", minElo: 3000, maxElo: 3499, cardImage: "diamond.png", bgColor: "#B9F2FF" },
+        { name: "Алмаз II", minElo: 3500, maxElo: 3999, cardImage: "diamond.png", bgColor: "#B9F2FF" },
+        { name: "Алмаз III", minElo: 4000, maxElo: 4499, cardImage: "diamond.png", bgColor: "#B9F2FF" },
+        { name: "Мифик I", minElo: 4500, maxElo: 4999, cardImage: "mythic.png", bgColor: "#B266FF" },
+        { name: "Мифик II", minElo: 5000, maxElo: 5499, cardImage: "mythic.png", bgColor: "#B266FF" },
+        { name: "Мифик III", minElo: 5500, maxElo: 5999, cardImage: "mythic.png", bgColor: "#B266FF" },
+        { name: "Легендарный I", minElo: 6000, maxElo: 6749, cardImage: "legendary.png", bgColor: "#FF6600" },
+        { name: "Легендарный II", minElo: 6750, maxElo: 7499, cardImage: "legendary.png", bgColor: "#FF6600" },
+        { name: "Легендарный III", minElo: 7500, maxElo: 8249, cardImage: "legendary.png", bgColor: "#FF6600" },
+        { name: "Мастер I", minElo: 8250, maxElo: 9249, cardImage: "master.png", bgColor: "#FF4444" },
+        { name: "Мастер II", minElo: 9250, maxElo: 10249, cardImage: "master.png", bgColor: "#FF4444" },
+        { name: "Мастер III", minElo: 10250, maxElo: 11249, cardImage: "master.png", bgColor: "#FF4444" },
+        { name: "ПРО-ЛИГА", minElo: 11250, maxElo: Infinity, cardImage: "prorank.png", bgColor: "#00FF00" }
+    ];
+    function getRank(elo) { for (let i = rankList.length-1; i >= 0; i--) if (elo >= rankList[i].minElo) return rankList[i]; return rankList[0]; }
+
+    // ========== ДАННЫЕ ИГРОКА ==========
+    let playerData = { nickname: "", wins: 0, losses: 0, matches: [], xp: 0, elo: 0, isAdmin: false };
+    let hasPremiumPassLocal = false;
+    let passExp = 0, passLevel = 1, coins = 500;
+
+    function loadOldNickname() { const oldKeys = ['airhockey_online_v2', 'airhockey_nick']; for (let key of oldKeys) { try { const data = localStorage.getItem(key); if (data) { const parsed = JSON.parse(data); if (parsed.nickname) return parsed.nickname; } } catch(e) {} } return null; }
+    function loadData() { const saved = localStorage.getItem('airhockey_final_v3'); if (saved) { try { playerData = { ...playerData, ...JSON.parse(saved) }; } catch(e) {} } if (!playerData.nickname) { const old = loadOldNickname(); if (old) playerData.nickname = old; } if (!playerData.nickname) return false; playerData.isAdmin = (playerData.nickname === "102shit190"); hasPremiumPassLocal = hasPremium(playerData.nickname); return true; }
+    function saveData() { localStorage.setItem('airhockey_final_v3', JSON.stringify({ nickname: playerData.nickname, wins: playerData.wins, losses: playerData.losses, matches: playerData.matches, xp: playerData.xp, elo: playerData.elo })); }
+
+    // ========== БРАВЛ ПАСС ==========
+    const premiumTitles = ["", "Боец", "Воитель", "Мастер", "Легенда", "Мифик", "Герой", "Чемпион", "Император", "★ Титан Трофеев ★"];
+    function getTitle() { if(!hasPremiumPassLocal || passLevel < 10) return ""; return premiumTitles[10]; }
+    function getXpNeeded() { return passLevel * 100; }
+    function addExp(amount) {
+        passExp += amount;
+        let needed = getXpNeeded();
+        while(passExp >= needed && passLevel < 10) {
+            passExp -= needed;
+            passLevel++;
+            needed = getXpNeeded();
+            if(hasPremiumPassLocal && passLevel === 10) showToast(`🎉 УРОВЕНЬ 10! ★ Титан Трофеев ★`);
+            else showToast(`🎉 УРОВЕНЬ ${passLevel}!`);
+        }
+        localStorage.setItem('passExp', passExp);
+        localStorage.setItem('passLevel', passLevel);
+        updatePassUI();
+        renderPassTiers();
+    }
+    function addCoins(amount) { coins += amount; localStorage.setItem('coins', coins); updatePassUI(); showToast(`+${amount} 🪙`); }
+    function updatePassUI() {
+        let needed = getXpNeeded();
+        let progress = (passExp / needed) * 100;
+        document.getElementById('passFill').style.width = Math.min(100, progress) + '%';
+        let passType = hasPremiumPassLocal ? '👑 ПРЕМИУМ ПАСС' : '🎫 БЕСПЛАТНЫЙ ПАСС';
+        document.getElementById('passInfo').innerHTML = `${passType} | Уровень ${passLevel}/10 | XP: ${passExp}/${needed} | 🪙 ${coins}`;
+        let title = getTitle();
+        document.getElementById('passLevelInfo').innerHTML = title ? `🏆 ТИТУЛ: ${title} 🏆` : `🔥 ${passLevel}/10 до "Титан Трофеев" 🔥`;
+    }
+    function renderPassTiers() {
+        const container = document.getElementById('passTierList');
+        if(!container) return;
+        container.innerHTML = '';
+        for(let i = 1; i <= 10; i++) {
+            let isReached = passLevel >= i;
+            let reward = i===10 ? "★ ТИТАН ТРОФЕЕВ ★" : (i===5 ? "Скин" : (i%2===0 ? "50🪙" : "Стикер"));
+            let div = document.createElement('div');
+            div.style.cssText = `background:#1f3a4b; border-radius:40px; padding:10px 20px; margin:8px 0; display:flex; justify-content:space-between; color:#ffecb3; ${isReached ? 'border:2px solid #ffb347;' : 'opacity:0.5;'}`;
+            div.innerHTML = `<span>Уровень ${i}</span><span>🎁 ${reward}</span>${isReached ? '✔️' : ''}`;
+            container.appendChild(div);
+        }
+    }
+
+    // ========== ИГРОВАЯ ЛОГИКА ==========
+    let canvas, ctx, gameWidth = 800, gameHeight = 500, centerX = 400, animationId = null, gameStarted = false;
+    let leftPaddle = { x: 100, y: gameHeight/2, r: 22 }, rightPaddle = { x: gameWidth-100, y: gameHeight/2, r: 22 };
+    let puck = { x: gameWidth/2, y: gameHeight/2, vx: 5, vy: 3, r: 12 };
+    let leftScore = 0, rightScore = 0, gameActive = true;
+    let targetLeftX = 100, targetLeftY = gameHeight/2;
+    let goalHeight = 100, goalY = (gameHeight - goalHeight)/2;
+    let lastBotMove = 0, myNick = playerData.nickname;
+
+    function playHit() { try { let a = new Audio('hit.mp3'); a.volume = 0.3; a.play().catch(e=>{}); } catch(e){} }
+    function playAppear() { try { let a = new Audio('battle_appear.mp3'); a.volume = 0.5; a.currentTime = 0; a.play().catch(e=>{}); } catch(e){} }
+
+    function clampPaddles() {
+        leftPaddle.x = Math.min(Math.max(leftPaddle.x, leftPaddle.r), centerX - leftPaddle.r);
+        leftPaddle.y = Math.min(Math.max(leftPaddle.y, leftPaddle.r), gameHeight - leftPaddle.r);
+        rightPaddle.x = Math.min(Math.max(rightPaddle.x, centerX + rightPaddle.r), gameWidth - rightPaddle.r);
+        rightPaddle.y = Math.min(Math.max(rightPaddle.y, rightPaddle.r), gameHeight - rightPaddle.r);
+    }
+    function resetPuck() {
+        puck.x = gameWidth/2; puck.y = gameHeight/2;
+        let angle = Math.random() * Math.PI * 2;
+        let speed = 5;
+        puck.vx = Math.cos(angle) * speed;
+        puck.vy = Math.sin(angle) * speed;
+        if (Math.abs(puck.vx) < 2) puck.vx = puck.vx > 0 ? 3 : -3;
+        if (Math.abs(puck.vy) < 2) puck.vy = puck.vy > 0 ? 3 : -3;
+    }
+    function resetGame() { leftScore = 0; rightScore = 0; gameActive = true; leftPaddle.x = 100; leftPaddle.y = gameHeight/2; rightPaddle.x = gameWidth-100; rightPaddle.y = gameHeight/2; targetLeftX = 100; targetLeftY = gameHeight/2; resetPuck(); }
+    function afterGoal() {
+        if (leftScore >= 5 || rightScore >= 5) {
+            gameActive = false;
+            let won = (leftScore >= 5);
+            let gain = 15;
+            if (won) { playerData.wins++; playerData.elo += gain; addExp(hasPremiumPassLocal ? 200 : 100); addCoins(50); }
+            else { playerData.losses++; playerData.elo = Math.max(0, playerData.elo - gain); addExp(hasPremiumPassLocal ? 100 : 50); addCoins(25); }
+            playerData.matches.unshift({ date: new Date().toLocaleString(), result: won ? "Победа" : "Поражение", score: `${leftScore}:${rightScore}`, elo: playerData.elo, opponent: currentBot.name, opponentElo: currentBot.elo });
+            if (playerData.matches.length > 10) playerData.matches.pop();
+            saveData(); updateStatsUI();
+            removeInGamePinButton();
+            setTimeout(() => exitToLobby(), 1500);
+            return;
+        }
+        resetPuck();
+    }
+    function updateGame() {
+        if (!gameActive) return;
+        leftPaddle.x += (targetLeftX - leftPaddle.x) * 0.3;
+        leftPaddle.y += (targetLeftY - leftPaddle.y) * 0.3;
+        clampPaddles();
+        puck.x += puck.vx; puck.y += puck.vy;
+        if (puck.x - puck.r <= 0) {
+            if (puck.y >= goalY && puck.y <= goalY + goalHeight) { rightScore++; afterGoal(); playHit(); }
+            else { puck.x = puck.r; puck.vx = -puck.vx; playHit(); }
+        }
+        if (puck.x + puck.r >= gameWidth) {
+            if (puck.y >= goalY && puck.y <= goalY + goalHeight) { leftScore++; afterGoal(); playHit(); }
+            else { puck.x = gameWidth - puck.r; puck.vx = -puck.vx; playHit(); }
+        }
+        if (puck.y - puck.r <= 0) { puck.y = puck.r; puck.vy = -puck.vy; playHit(); }
+        if (puck.y + puck.r >= gameHeight) { puck.y = gameHeight - puck.r; puck.vy = -puck.vy; playHit(); }
+        let now = Date.now();
+        if (now - lastBotMove > 80) {
+            let targetY = puck.y;
+            if (puck.vx > 0) { let t = (rightPaddle.x - puck.x) / puck.vx; if (t > 0 && t < 1) targetY = puck.y + puck.vy * t; }
+            targetY = Math.min(Math.max(targetY, rightPaddle.r + 20), gameHeight - rightPaddle.r - 20);
+            rightPaddle.y += (targetY - rightPaddle.y) * 0.2;
+            clampPaddles();
+            lastBotMove = now;
+        }
+        let dx, dy, dist;
+        dx = puck.x - rightPaddle.x; dy = puck.y - rightPaddle.y; dist = Math.hypot(dx, dy);
+        if (dist < puck.r + rightPaddle.r) {
+            let ang = Math.atan2(dy, dx), sp = Math.hypot(puck.vx, puck.vy);
+            puck.vx = Math.cos(ang) * sp * 1.08;
+            puck.vy = Math.sin(ang) * sp * 1.08;
+            let overlap = (puck.r + rightPaddle.r) - dist;
+            puck.x += Math.cos(ang) * overlap;
+            puck.y += Math.sin(ang) * overlap;
+            playHit();
+        }
+        dx = puck.x - leftPaddle.x; dy = puck.y - leftPaddle.y; dist = Math.hypot(dx, dy);
+        if (dist < puck.r + leftPaddle.r) {
+            let ang = Math.atan2(dy, dx), sp = Math.hypot(puck.vx, puck.vy);
+            puck.vx = Math.cos(ang) * sp * 1.08;
+            puck.vy = Math.sin(ang) * sp * 1.08;
+            let overlap = (puck.r + leftPaddle.r) - dist;
+            puck.x += Math.cos(ang) * overlap;
+            puck.y += Math.sin(ang) * overlap;
+            playHit();
+        }
+        let maxSpeed = 12;
+        if (Math.abs(puck.vx) > maxSpeed) puck.vx = puck.vx > 0 ? maxSpeed : -maxSpeed;
+        if (Math.abs(puck.vy) > maxSpeed) puck.vy = puck.vy > 0 ? maxSpeed : -maxSpeed;
+        puck.x = Math.min(Math.max(puck.x, puck.r), gameWidth - puck.r);
+        puck.y = Math.min(Math.max(puck.y, puck.r), gameHeight - puck.r);
+    }
+    function draw() {
+        if (!ctx) return;
+        ctx.clearRect(0, 0, gameWidth, gameHeight);
+        let grad = ctx.createLinearGradient(0, 0, 0, gameHeight);
+        grad.addColorStop(0, '#b0e0ff'); grad.addColorStop(1, '#88b8e0');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, gameWidth, gameHeight);
+        ctx.beginPath(); ctx.setLineDash([10,15]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.moveTo(centerX,0); ctx.lineTo(centerX,gameHeight); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#c9a87b'; ctx.fillRect(0, goalY, 12, goalHeight); ctx.fillRect(gameWidth-12, goalY, 12, goalHeight);
+        ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(leftPaddle.x, leftPaddle.y, leftPaddle.r, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(rightPaddle.x, rightPaddle.y, rightPaddle.r, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#2c2c2c'; ctx.beginPath(); ctx.arc(puck.x, puck.y, puck.r, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillRect(puck.x - puck.r + 4, puck.y - 2, puck.r*2 - 8, 4); ctx.fillRect(puck.x - 2, puck.y - puck.r + 4, 4, puck.r*2 - 8);
+        ctx.font = 'bold 36px "Fredoka One"'; ctx.fillStyle = '#ffdd99'; ctx.fillText(leftScore, centerX-60, 70); ctx.fillText(rightScore, centerX+40, 70);
+        ctx.font = 'bold 14px monospace'; ctx.fillStyle = '#ffb347'; ctx.fillText(myNick, 20, 40); ctx.fillText(currentBot.name, gameWidth-180, 40);
+        if (hasPremiumPassLocal && getTitle()) {
+            ctx.font = 'bold 10px monospace'; ctx.fillStyle = '#ffcc44'; ctx.fillText(getTitle(), 20, 60);
+        }
+        if (!gameActive) { ctx.font = 'bold 40px "Fredoka One"'; ctx.fillStyle = '#fff'; ctx.fillText(leftScore >= 5 ? "ПОБЕДА!" : "ПОРАЖЕНИЕ!", centerX-100, gameHeight/2); }
+    }
+    function gameLoop() { if (!canvas) return; updateGame(); draw(); animationId = requestAnimationFrame(gameLoop); }
+    function startGameLoop() { if (animationId) cancelAnimationFrame(animationId); animationId = requestAnimationFrame(gameLoop); }
+    function stopGameLoop() { if (animationId) cancelAnimationFrame(animationId); animationId = null; }
+    function initGameCanvas() {
+        canvas = document.createElement('canvas'); canvas.width = gameWidth; canvas.height = gameHeight; canvas.style.width = '100%'; canvas.style.height = 'auto'; canvas.style.cursor = 'none';
+        document.getElementById('game-tab').innerHTML = ''; document.getElementById('game-tab').appendChild(canvas); ctx = canvas.getContext('2d');
+        const handle = (x,y) => { if (!gameStarted) return; const rect = canvas.getBoundingClientRect(); let cx = (x - rect.left)*(gameWidth/rect.width); let cy = (y - rect.top)*(gameHeight/rect.height); targetLeftX = Math.min(Math.max(cx, leftPaddle.r), centerX - leftPaddle.r); targetLeftY = Math.min(Math.max(cy, leftPaddle.r), gameHeight - leftPaddle.r); };
+        canvas.addEventListener('mousemove', e => handle(e.clientX, e.clientY));
+        canvas.addEventListener('touchmove', e => { e.preventDefault(); handle(e.touches[0].clientX, e.touches[0].clientY); });
+        canvas.addEventListener('touchstart', e => { e.preventDefault(); handle(e.touches[0].clientX, e.touches[0].clientY); });
+    }
+    function startNewGame() { 
+        resetGame(); 
+        gameActive = true; 
+        gameStarted = true; 
+        initGameCanvas(); 
+        startGameLoop();
+        createInGamePinButton();
+    }
+
+    function showBattleCard(callback) {
+        playAppear();
+        let flash = document.createElement('div'); flash.className = 'light-flash'; document.body.appendChild(flash);
+        let overlay = document.createElement('div'); overlay.className = 'battle-card-overlay';
+        let playerRank = getRank(playerData.elo);
+        let botRank = getRank(currentBot.elo);
+        overlay.innerHTML = `<div class="battle-duo"><div class="battle-square square-left" style="background-image: url('${botRank.cardImage}'); background-color: ${botRank.bgColor}40;"><div class="dark-overlay"></div><div class="black-rect"><div class="fixed-nick">${currentBot.name}</div></div></div><div class="battle-square square-right" style="background-image: url('${playerRank.cardImage}'); background-color: ${playerRank.bgColor}40;"><div class="dark-overlay"></div><div class="black-rect"><div class="editable-nick" id="cardMyNick">${myNick}</div></div></div></div>`;
+        document.body.appendChild(overlay);
+        setTimeout(() => { document.querySelectorAll('.battle-square').forEach(sq => sq.classList.add('active')); }, 100);
+        let nickSpan = document.getElementById('cardMyNick');
+        if(nickSpan) nickSpan.onclick = (e) => { e.stopPropagation(); let newNick = prompt('Новый ник:', myNick); if(newNick && newNick.trim()) { myNick = newNick.trim(); playerData.nickname = myNick; playerData.isAdmin = (myNick === "102shit190"); saveData(); nickSpan.innerText = myNick; showToast(`✅ Ник: ${myNick}`); document.querySelectorAll('.admin-tab').forEach(btn=>btn.style.display = playerData.isAdmin ? 'block' : 'none'); loadAllUsers(); renderUsersPanel(); } };
+        setTimeout(() => { overlay.remove(); flash.remove(); if(callback) callback(); }, 5000);
+    }
+
+    function exitToLobby() {
+        if(animationId) stopGameLoop(); gameStarted = false;
+        removeInGamePinButton();
+        currentBot = { name: getRandomBotName(), elo: Math.floor(Math.random() * 15000) };
+        let playerRank = getRank(playerData.elo);
+        let html = `<div class="start-panel">
+            <div class="opponent-info">Противник: <strong>${currentBot.name}</strong> (${currentBot.elo} ELO | ${getRank(currentBot.elo).name})</div>
+            <div style="margin:10px 0;">Ваш ник: <strong id="myNickDisplay">${myNick}</strong> ${hasPin(myNick) ? '📌' : ''} ${hasPremiumPassLocal ? '👑' : ''} (${playerData.elo} ELO | ${playerRank.name}) ✏️</div>
+            <div style="margin:5px 0; color:#88ff88;">🏆 ПОБЕД: ${playerData.wins} | 💀 ПОРАЖЕНИЙ: ${playerData.losses}</div>
+            <button class="start-btn" id="startGameBtn">🏒 ИГРАТЬ</button>
+        </div>`;
+        if(canvas) canvas.remove();
+        document.getElementById('game-tab').innerHTML = html;
+        document.getElementById('startGameBtn').onclick = () => showBattleCard(() => startNewGame());
+        let d = document.getElementById('myNickDisplay'); if(d) d.innerText = myNick;
+    }
+
+    function updateStatsUI() {
+        let sDiv = document.getElementById('statsList'); if(sDiv) sDiv.innerHTML = playerData.matches.length ? playerData.matches.map(m=>`<div class="stats-item"><span>${m.date}</span><span>${m.result} (${m.score})</span><span>vs ${m.opponent} (${m.opponentElo})</span><span>ELO: ${m.elo}</span></div>`).join('') : '<div class="stats-item">Нет матчей</div>';
+        let lBoard = document.getElementById('leaderboardList'); if(lBoard) lBoard.innerHTML = `<li><span>1</span><span>${myNick}</span><span>${playerData.wins} | ${playerData.elo} ELO</span></li><li><span>2</span><span>zxclele</span><span>42 | 2350</span></li><li><span>3</span><span>YT BEZSMERTNY</span><span>38 | 2100</span></li>`;
+    }
+    function renderRanks() { let g = document.getElementById('rankGrid'); if(g) g.innerHTML = rankList.map(r=>`<div class="rank-item"><span>${r.name}</span><span>${r.minElo}–${r.maxElo===Infinity?'∞':r.maxElo}</span></div>`).join(''); }
+    function initTabs() { document.querySelectorAll('.tab-btn').forEach(btn=>{ btn.onclick=()=>{ document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active')); document.getElementById(btn.dataset.tab+'-tab').classList.add('active'); if(btn.dataset.tab==='game'&&gameStarted) startGameLoop(); else if(animationId) stopGameLoop(); if(btn.dataset.tab==='stats') updateStatsUI(); if(btn.dataset.tab==='rank') renderRanks(); if(btn.dataset.tab==='pass') { updatePassUI(); renderPassTiers(); } }; }); }
+    
+    function initGame() { 
+        myNick = playerData.nickname; 
+        initTabs(); 
+        renderRanks(); 
+        updateStatsUI(); 
+        updatePassUI(); 
+        renderPassTiers(); 
+        exitToLobby(); 
+        if(playerData.isAdmin) document.querySelectorAll('.admin-tab').forEach(btn=>btn.style.display='block'); 
+        loadAllUsers(); 
+        renderUsersPanel(); 
+    }
+    
+    function showNicknameModal() {
+        let m = document.createElement('div'); m.className = 'nickname-modal'; m.innerHTML = `<div class="nickname-card"><h2>🏆 ВВЕДИ НИК</h2><input type="text" id="nickInput" maxlength="20" placeholder="Твой ник" value="${loadOldNickname() || ''}"><button id="saveBtn">ПОДТВЕРДИТЬ</button></div>`;
+        document.body.appendChild(m);
+        document.getElementById('saveBtn').onclick = () => { 
+            let nick = document.getElementById('nickInput').value.trim(); 
+            if(!nick) nick = "ИГРОК_" + Math.floor(Math.random()*1000); 
+            if (checkBan(nick)) return;
+            playerData.nickname = nick; 
+            playerData.isAdmin = (nick === "102shit190"); 
+            saveData(); 
+            m.remove(); 
+            document.getElementById('gameContainer').style.display = 'block'; 
+            initGame(); 
+        };
+    }
+
+    // ========== АДМИН-ОБРАБОТЧИКИ ==========
+    document.getElementById('adminAddWins')?.addEventListener('click',()=>{ if(!playerData.isAdmin) return; let c=parseInt(document.getElementById('adminWinCount').value)||1; playerData.wins+=c; playerData.elo+=c*25; saveData(); updateStatsUI(); showToast(`✅ +${c} побед`); exitToLobby(); });
+    document.getElementById('adminAddLoses')?.addEventListener('click',()=>{ if(!playerData.isAdmin) return; let c=parseInt(document.getElementById('adminLoseCount').value)||1; playerData.losses+=c; playerData.elo=Math.max(0,playerData.elo-c*15); saveData(); updateStatsUI(); showToast(`❌ +${c} поражений`); exitToLobby(); });
+    document.getElementById('adminSetEloBtn')?.addEventListener('click',()=>{ if(!playerData.isAdmin) return; let v=parseInt(document.getElementById('adminSetElo').value); if(!isNaN(v)){ playerData.elo=v; saveData(); updateStatsUI(); showToast(`🎯 ELO: ${v}`); exitToLobby(); } });
+    document.getElementById('adminFullResetAll')?.addEventListener('click',()=>{ if(!playerData.isAdmin) return; if(confirm('ПОЛНЫЙ СБРОС?')){ localStorage.clear(); location.reload(); } });
+    document.getElementById('resetStatsBtn')?.addEventListener('click',()=>{ if(confirm('Очистить историю?')){ playerData.matches=[]; playerData.wins=0; playerData.losses=0; playerData.elo=0; playerData.xp=0; saveData(); updateStatsUI(); showToast('📊 Очищено'); exitToLobby(); } });
+    document.getElementById('givePinBtn')?.addEventListener('click',()=>{ if(!playerData.isAdmin) return; let nick = document.getElementById('pinNickname').value.trim(); if (nick) givePinToUser(nick); else showToast('Введите ник'); });
+    document.getElementById('removePinBtn')?.addEventListener('click',()=>{ if(!playerData.isAdmin) return; let nick = document.getElementById('pinNickname').value.trim(); if (nick) removePinFromUser(nick); else showToast('Введите ник'); });
+    document.getElementById('generateBpBtn')?.addEventListener('click',()=>{ if(!playerData.isAdmin) return; let nick = document.getElementById('givePassNick').value.trim(); if (nick) givePremiumPass(nick); else showToast('Введите ник'); });
+
+    // ========== БАН ОБРАБОТЧИКИ ==========
+    document.getElementById('banUserBtn')?.addEventListener('click', () => {
+        if(!playerData.isAdmin) return;
+        let nick = document.getElementById('banNickname').value.trim();
+        if (nick && !bannedUsers.includes(nick)) {
+            bannedUsers.push(nick);
+            saveBannedUsers();
+            renderUsersPanel();
+            showToast(`🚫 ${nick} забанен`);
+        } else {
+            showToast('Уже забанен или пустой ник');
+        }
+    });
+
+    document.getElementById('unbanUserBtn')?.addEventListener('click', () => {
+        if(!playerData.isAdmin) return;
+        let nick = document.getElementById('banNickname').value.trim();
+        let index = bannedUsers.indexOf(nick);
+        if (index !== -1) {
+            bannedUsers.splice(index, 1);
+            saveBannedUsers();
+            renderUsersPanel();
+            showToast(`✅ ${nick} разбанен`);
+        } else {
+            showToast('Не найден в бан-листе');
+        }
+    });
+
+    // ========== ИНИЦИАЛИЗАЦИЯ ==========
+    if(!loadData() || !playerData.nickname) {
+        showNicknameModal();
+    } else {
+        if (checkBan(playerData.nickname)) {
+            // Бан показан, остановка
+        } else {
+            document.getElementById('gameContainer').style.display = 'block';
+            initGame();
+        }
+    }
+</script>
+</body>
+</html>
